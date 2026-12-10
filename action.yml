@@ -1,0 +1,161 @@
+name: "throng agent swarm"
+description: "Run parallel AI coding agents on an issue. Open a pull request only if your build and tests pass."
+author: "Tensorust LLC"
+branding:
+  icon: "git-merge"
+  color: "purple"
+
+inputs:
+  version:
+    description: "throng release to install, e.g. v0.2.0."
+    required: false
+    default: "latest"
+  github-token:
+    description: "Token that pushes the branch, opens the pull request and comments."
+    required: false
+    default: ${{ github.token }}
+  claude-code-oauth-token:
+    description: "From `claude setup-token`. Workers are Claude Code sessions on your Claude plan."
+    required: false
+    default: ""
+  anthropic-api-key:
+    description: "Anthropic API key."
+    required: false
+    default: ""
+  openai-api-key:
+    description: "OpenAI API key."
+    required: false
+    default: ""
+  gemini-api-key:
+    description: "Gemini API key."
+    required: false
+    default: ""
+  openrouter-api-key:
+    description: "OpenRouter API key."
+    required: false
+    default: ""
+  deepseek-api-key:
+    description: "DeepSeek API key."
+    required: false
+    default: ""
+  goal:
+    description: "Goal to use instead of the one in the event."
+    required: false
+    default: ""
+  config:
+    description: "throng config file in the repository."
+    required: false
+    default: ".github/throng.toml"
+  dry-run:
+    description: "Print what throng would do. No agents, no push."
+    required: false
+    default: "false"
+  run-key:
+    description: "throng cloud run key (Pro and Team) for run history at throng.tensorust.com."
+    required: false
+    default: ""
+
+outputs:
+  status:
+    description: "verified, unverified, no changes, skipped or error."
+    value: ${{ steps.run.outputs.status }}
+  verified:
+    description: "true when the change passed the build and tests."
+    value: ${{ steps.run.outputs.verified }}
+  pr_url:
+    description: "The pull request opened or updated."
+    value: ${{ steps.run.outputs.pr_url }}
+  pr_number:
+    description: "Its number."
+    value: ${{ steps.run.outputs.pr_number }}
+  branch:
+    description: "The branch pushed."
+    value: ${{ steps.run.outputs.branch }}
+  cost_usd:
+    description: "Model cost of the run in US dollars."
+    value: ${{ steps.run.outputs.cost_usd }}
+  tokens:
+    description: "Tokens used."
+    value: ${{ steps.run.outputs.tokens }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install throng
+      shell: bash
+      env:
+        THRONG_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64) asset=throng-x86_64-unknown-linux-musl; ext=tar.gz ;;
+          Linux-ARM64) asset=throng-aarch64-unknown-linux-musl; ext=tar.gz ;;
+          macOS-ARM64) asset=throng-aarch64-apple-darwin; ext=tar.gz ;;
+          macOS-X64) asset=throng-x86_64-apple-darwin; ext=tar.gz ;;
+          Windows-X64) asset=throng-x86_64-pc-windows-msvc; ext=zip ;;
+          Windows-ARM64) asset=throng-aarch64-pc-windows-msvc; ext=zip ;;
+          *) echo "::error::throng has no build for ${RUNNER_OS} ${RUNNER_ARCH}"; exit 1 ;;
+        esac
+        if [ "$THRONG_VERSION" = latest ]; then
+          base="https://github.com/Mattbusel/throng/releases/latest/download"
+        else
+          base="https://github.com/Mattbusel/throng/releases/download/${THRONG_VERSION}"
+        fi
+        tmp="$RUNNER_TEMP"
+        if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
+        dir="$tmp/throng"
+        mkdir -p "$dir"
+        cd "$dir"
+        curl -fsSL --retry 3 -o "$asset.$ext" "$base/$asset.$ext"
+        curl -fsSL --retry 3 -o "$asset.$ext.sha256" "$base/$asset.$ext.sha256"
+        want=$(cut -d' ' -f1 < "$asset.$ext.sha256")
+        if command -v sha256sum >/dev/null 2>&1; then
+          got=$(sha256sum "$asset.$ext" | cut -d' ' -f1)
+        else
+          got=$(shasum -a 256 "$asset.$ext" | cut -d' ' -f1)
+        fi
+        if [ "$want" != "$got" ]; then
+          echo "::error::sha256 mismatch for $asset.$ext (want $want, got $got)"
+          exit 1
+        fi
+        if [ "$ext" = zip ]; then unzip -q -o "$asset.$ext"; else tar -xzf "$asset.$ext"; fi
+        bin="$dir/$asset"
+        if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$bin" >> "$GITHUB_PATH"; else echo "$bin" >> "$GITHUB_PATH"; fi
+        "$bin/throng" --version
+
+    - name: Install Claude Code
+      if: inputs.claude-code-oauth-token != ''
+      shell: bash
+      run: |
+        if ! command -v claude >/dev/null 2>&1; then
+          npm install -g @anthropic-ai/claude-code >/dev/null
+        fi
+        claude --version
+
+    - name: Run throng
+      id: run
+      shell: bash
+      env:
+        IN_GITHUB_TOKEN: ${{ inputs.github-token }}
+        IN_CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude-code-oauth-token }}
+        IN_ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        IN_OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        IN_GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+        IN_OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
+        IN_DEEPSEEK_API_KEY: ${{ inputs.deepseek-api-key }}
+        IN_THRONG_RUN_KEY: ${{ inputs.run-key }}
+        IN_GOAL: ${{ inputs.goal }}
+        IN_CONFIG: ${{ inputs.config }}
+        IN_DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -uo pipefail
+        # Inputs win; keys already in the job's env are kept when an input is empty.
+        for name in GITHUB_TOKEN CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY DEEPSEEK_API_KEY THRONG_RUN_KEY; do
+          value=$(printenv "IN_$name" || true)
+          if [ -n "$value" ]; then export "$name=$value"; fi
+          unset "IN_$name"
+        done
+        args=(ci --config "$IN_CONFIG")
+        if [ -n "$IN_GOAL" ]; then args+=(--goal "$IN_GOAL"); fi
+        if [ "$IN_DRY_RUN" = true ]; then args+=(--dry-run); fi
+        throng "${args[@]}"
