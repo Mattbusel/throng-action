@@ -77,6 +77,18 @@ outputs:
   tokens:
     description: "Tokens used."
     value: ${{ steps.run.outputs.tokens }}
+  tests_passed:
+    description: "Tests the final check passed."
+    value: ${{ steps.run.outputs.tests_passed }}
+  tests_failed:
+    description: "Tests the final check failed."
+    value: ${{ steps.run.outputs.tests_failed }}
+  done_claims:
+    description: "Workers that handed in a change as done."
+    value: ${{ steps.run.outputs.done_claims }}
+  false_done_caught:
+    description: "Of those, the changes throng's check rejected: false \"done\"s a single agent would have handed you."
+    value: ${{ steps.run.outputs.false_done_caught }}
 
 runs:
   using: "composite"
