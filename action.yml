@@ -47,11 +47,11 @@ inputs:
     required: false
     default: ".github/throng.toml"
   dry-run:
-    description: "Print what throng would do. No agents, no push."
+    description: "Preview the goal and planned GitHub operation without a model key. No agents or push."
     required: false
     default: "false"
   run-key:
-    description: "throng cloud run key (Pro and Team) for run history at throng.tensorust.com."
+    description: "Throng Cloud run key for run history (Pro and Team). Setup: https://throng.tensorust.com/start?source=github-action"
     required: false
     default: ""
 
