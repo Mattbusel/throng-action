@@ -51,7 +51,7 @@ inputs:
     required: false
     default: "false"
   run-key:
-    description: "throng cloud run key (Pro and Team) for run history at throng.tensorust.com."
+    description: "throng cloud run key: turns on run history at throng.tensorust.com. After each run the job sends a run summary (repository, the first 500 characters of the goal, status, tests, tokens, cost, pull request) authenticated with this key only. Empty: nothing is sent to throng cloud. The GitHub token is never sent there."
     required: false
     default: ""
 
@@ -167,6 +167,9 @@ runs:
           if [ -n "$value" ]; then export "$name=$value"; fi
           unset "IN_$name"
         done
+        # Run history is opt-in: without a run key nothing goes to throng cloud,
+        # whatever throng version is installed (0.5.x reported by default).
+        if [ -z "${THRONG_RUN_KEY:-}" ]; then export THRONG_NO_REPORT=1; fi
         args=(ci --config "$IN_CONFIG")
         if [ -n "$IN_GOAL" ]; then args+=(--goal "$IN_GOAL"); fi
         if [ "$IN_DRY_RUN" = true ]; then args+=(--dry-run); fi

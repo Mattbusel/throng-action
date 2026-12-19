@@ -62,6 +62,12 @@ Outputs: `status`, `verified`, `pr_url`, `pr_number`, `branch`, `cost_usd`, `tok
 
 The job exits 0 on a verified change, 3 when no change passed, 1 on an error.
 
+## Run history (opt-in)
+
+Nothing goes to throng cloud unless you set `run-key` (create one on your account page at https://throng.tensorust.com/account). With a key, after each run the job sends one run summary to https://throng.tensorust.com/api/runs: the repository name, the event and issue or pull request number, the first 500 characters of the goal, the status and check line, tests passed and failed, tokens, cost, provider and model, the pull request URL and branch, and the Actions run link. It is authenticated with the run key alone. The workflow's GitHub token is never sent to throng cloud; it is used only for the GitHub API and to push the branch.
+
+To stop reporting while keeping a key, set `report = false` in `.github/throng.toml`. Without `run-key` the Action sets `THRONG_NO_REPORT=1`, so no throng version reports.
+
 ## Links
 
 - throng: https://github.com/Mattbusel/throng
