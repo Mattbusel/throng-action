@@ -51,7 +51,7 @@ inputs:
     required: false
     default: "false"
   run-key:
-    description: "Throng Cloud run key for run history (Pro and Team). Setup: https://throng.tensorust.com/start?source=github-action"
+    description: "Optional Throng Cloud run key for run history. Setup: https://throng.tensorust.com/start?source=github-action"
     required: false
     default: ""
 
@@ -171,3 +171,11 @@ runs:
         if [ -n "$IN_GOAL" ]; then args+=(--goal "$IN_GOAL"); fi
         if [ "$IN_DRY_RUN" = true ]; then args+=(--dry-run); fi
         throng "${args[@]}"
+
+    - name: Show recovery options for unverified changes
+      if: ${{ always() && inputs.dry-run != 'true' && steps.run.outputs.status == 'unverified' }}
+      shell: bash
+      run: |
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          printf '\n**Recovery options**\n\nThis run did not produce a verified change. If you connect run history, Throng Pro groups unresolved attempts, compares the last verified result, and lets you retry eligible failed GitHub jobs. [Open your recovery options](https://throng.tensorust.com/account?source=github-action&intent=recovery&plan=pro&interval=month).\n' >> "$GITHUB_STEP_SUMMARY" || true
+        fi

@@ -93,6 +93,12 @@ The summary and verification result are available without cloud history.
 if you want to compare results across runs. Opening the link does not change
 the workflow.
 
+When a run does not verify, the Action summary includes a recovery link.
+With reported run history, [Pro recovery tools](https://throng.tensorust.com/account?source=github-action&intent=recovery&plan=pro&interval=month)
+group unresolved attempts, compare the most recent verified result, and let
+authorized users retry eligible failed GitHub jobs. Pro also offers monthly
+reported model-spend warnings and a 1,000-run retention limit.
+
 ### Choose whether to send run history
 
 Both examples set `THRONG_NO_REPORT: "1"`. Keep it to disable reporting.
