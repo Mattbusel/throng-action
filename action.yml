@@ -57,7 +57,7 @@ inputs:
 
 outputs:
   status:
-    description: "verified, unverified, no changes, skipped or error."
+    description: "verified, unverified, no changes, unchecked (the repository has no check to run; throng 0.6.0+), proof_failed (with proof enabled, a kept proof test fails; throng 0.6.0+), stopped, skipped or error."
     value: ${{ steps.run.outputs.status }}
   verified:
     description: "true when the change passed the build and tests."
